@@ -1,0 +1,16 @@
+# frontend/.dockerignore
+.git
+.gitignore
+README.md
+.env
+.nyc_output
+coverage
+.cache
+.parcel-cache
+.DS_Store
+.vscode
+.idea
+
+# Node modules (si los hubiera)
+node_modules
+npm-debug.log*

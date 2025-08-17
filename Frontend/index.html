@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión de Usuarios</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 20px;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+        }
+
+        .form-section {
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .form-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .message {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .users-section h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background: #f8f9fa;
+            font-weight: bold;
+        }
+
+        tr:hover {
+            background: #f5f5f5;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+
+        .status {
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #e7f3ff;
+            border-radius: 4px;
+        }
+
+        @media (max-width: 600px) {
+            .form-group {
+                flex-direction: column;
+            }
+            
+            th, td {
+                padding: 8px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Sistema de Gestión de Usuarios</h1>
+        
+        <div class="status">
+            <strong>Estado:</strong> <span id="status">Conectando...</span>
+        </div>
+
+        <div class="form-section">
+            <h2>Agregar Usuario</h2>
+            <form id="user-form">
+                <div class="form-group">
+                    <input 
+                        type="text" 
+                        id="userName" 
+                        placeholder="Nombre del usuario" 
+                        required
+                        maxlength="100"
+                    >
+                    <button type="submit" id="submitBtn">Agregar</button>
+                </div>
+            </form>
+            <div id="message"></div>
+        </div>
+
+        <div class="users-section">
+            <h2>Lista de Usuarios (<span id="userCount">0</span>)</h2>
+            
+            <div id="loading" class="loading" style="display: none;">
+                Cargando...
+            </div>
+            
+            <div id="emptyState" class="empty-state" style="display: none;">
+                No hay usuarios registrados
+            </div>
+            
+            <div id="tableContainer" style="display: none;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nombre</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody">
+                    </tbody>
+                </table>
+            </div>
+            
+            <button onclick="fetchUsers()" id="refreshBtn" style="margin-top: 20px;">
+                Refrescar
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+        let users = [];
+
+        const elements = {
+            form: document.getElementById('user-form'),
+            nameInput: document.getElementById('userName'),
+            submitBtn: document.getElementById('submitBtn'),
+            message: document.getElementById('message'),
+            loading: document.getElementById('loading'),
+            emptyState: document.getElementById('emptyState'),
+            tableContainer: document.getElementById('tableContainer'),
+            tableBody: document.getElementById('usersTableBody'),
+            userCount: document.getElementById('userCount'),
+            refreshBtn: document.getElementById('refreshBtn'),
+            status: document.getElementById('status')
+        };
+
+        function showMessage(text, type = 'error') {
+            elements.message.innerHTML = `<div class="message ${type}">${text}</div>`;
+            setTimeout(() => {
+                elements.message.innerHTML = '';
+            }, 3000);
+        }
+
+        function setLoading(loading) {
+            elements.submitBtn.disabled = loading;
+            elements.refreshBtn.disabled = loading;
+            elements.nameInput.disabled = loading;
+            elements.submitBtn.textContent = loading ? 'Agregando...' : 'Agregar';
+            elements.loading.style.display = loading ? 'block' : 'none';
+        }
+
+        async function fetchUsers() {
+            try {
+                setLoading(true);
+                elements.emptyState.style.display = 'none';
+                elements.tableContainer.style.display = 'none';
+
+                const response = await fetch(`${API_URL}/api/users`);
+                if (!response.ok) {
+                    throw new Error(`Error ${response.status}`);
+                }
+
+                users = await response.json();
+                renderUsers();
+                elements.status.textContent = 'Conectado';
+                
+            } catch (error) {
+                showMessage(`Error: ${error.message}`, 'error');
+                elements.status.textContent = 'Error de conexión';
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        async function addUser(event) {
+            event.preventDefault();
+            
+            const name = elements.nameInput.value.trim();
+            if (!name) {
+                showMessage('Ingrese un nombre', 'error');
+                return;
+            }
+
+            try {
+                setLoading(true);
+
+                const response = await fetch(`${API_URL}/api/users`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ name }),
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Error ${response.status}`);
+                }
+
+                const newUser = await response.json();
+                users.push(newUser);
+                renderUsers();
+                
+                elements.nameInput.value = '';
+                showMessage(`Usuario "${newUser.name}" agregado`, 'success');
+                
+            } catch (error) {
+                showMessage(`Error: ${error.message}`, 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function renderUsers() {
+            elements.userCount.textContent = users.length;
+
+            if (users.length === 0) {
+                elements.emptyState.style.display = 'block';
+                elements.tableContainer.style.display = 'none';
+            } else {
+                elements.emptyState.style.display = 'none';
+                elements.tableContainer.style.display = 'block';
+
+                elements.tableBody.innerHTML = users.map(user => `
+                    <tr>
+                        <td>${user.id}</td>
+                        <td>${user.name}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        elements.form.addEventListener('submit', addUser);
+
+        // Inicializar
+        fetchUsers();
+        
+        // Verificar conexión
+        fetch(`${API_URL}/health`)
+            .then(() => elements.status.textContent = 'Conectado')
+            .catch(() => elements.status.textContent = 'Backend desconectado');
+    </script>
+</body>
+</html>
