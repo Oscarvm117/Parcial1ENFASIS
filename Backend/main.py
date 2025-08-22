@@ -3,34 +3,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import psycopg2
 import os
+import time
 from typing import List
-
-app = FastAPI()
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-class User(BaseModel):
-    name: str
-
-class UserResponse(BaseModel):
-    id: int
-    name: str
-
 
 def get_db_connection():
     try:
         conn = psycopg2.connect(
-            host=os.getenv("DB_HOST", "localhost"),
-            port=os.getenv("DB_PORT", "5432"),
-            database=os.getenv("DB_NAME", "pedidos"),
-            user=os.getenv("DB_USER", "postgres"),
-            password=os.getenv("DB_PASSWORD", "password")
+            port=os.environ["DB_PORT"],
+            host=os.environ["DB_HOST"],
+            database=os.environ["DB_NAME"],
+            user=os.environ["DB_USER"],
+            password=os.environ["DB_PASSWORD"]
         )
         return conn
     except Exception as e:
@@ -54,6 +37,25 @@ def init_db():
             print("Base de datos inicializada correctamente")
         except Exception as e:
             print(f"Error inicializando la base de datos: {e}")
+            
+app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+init_db()
+
+class User(BaseModel):
+    name: str
+
+class UserResponse(BaseModel):
+    id: int
+    name: str
 
 @app.get("/health")
 def health_check():
@@ -95,6 +97,5 @@ def create_user(user: User):
         raise HTTPException(status_code=500, detail=f"Error creando usuario: {str(e)}")
 
 if __name__ == "__main__":
-    init_db()
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
